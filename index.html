@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Designer Dogs - Basic Genetics</title>
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      background-color: #e0f5ff;
+    }
+
+    /* SIDEBAR */
+    #sidebar {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 180px;
+      height: 100%;
+      background: #cce8ff;
+      padding: 20px;
+      box-shadow: 2px 0 5px rgba(0,0,0,0.2);
+    }
+
+    #sidebar button {
+      width: 100%;
+      margin-bottom: 10px;
+      padding: 10px;
+      cursor: pointer;
+    }
+
+    /* MAIN CONTENT AREAS */
+    #mainContent, #gameContent {
+      margin-left: 220px;
+    }
+
+    #mainContent {
+      background-color: rgba(255,255,255,0.95);
+      padding: 20px;
+      border-radius: 10px;
+      margin: 20px auto;
+      max-width: 1000px;
+    }
+
+    #gameContent {
+      display: none;
+      background-color: rgba(255,255,255,0.95);
+      padding: 20px;
+      border-radius: 10px;
+      margin: 20px auto;
+      max-width: 1000px;
+    }
+
+    h1 {
+      margin-top: 0;
+    }
+
+    .trait-title {
+      font-size: 24px;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    .trait-description {
+      margin-bottom: 20px;
+      font-style: italic;
+    }
+
+    .dog {
+      border:1px solid black;
+      padding:10px;
+      margin:10px;
+      display:inline-block;
+      cursor:pointer;
+      transition:0.2s;
+      width:150px;
+    }
+
+    .dog.selected {
+      border:3px solid #4CAF50;
+      background:#e6ffe6;
+    }
+
+    .dog img {
+      max-width:100%;
+      border-radius:8px;
+    }
+
+    button {
+      padding:8px 16px;
+      margin:5px;
+      cursor:pointer;
+    }
+
+    #offspring {
+      margin-top:20px;
+    }
+
+    .goal-dog, .option-dog {
+      border:1px solid black;
+      padding:10px;
+      margin:10px;
+      display:inline-block;
+      width:150px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<div id="sidebar">
+  <h2>Modes</h2>
+  <button onclick="switchMode('explorer')">Explorer Mode</button>
+  <button onclick="switchMode('game')">Game Mode</button>
+</div>
+
+<!-- EXPLORER MODE (unchanged) -->
+<div id="mainContent">
+  <h1>Designer Dogs - Genetics Explorer</h1>
+
+  <div class="trait-title" id="traitName"></div>
+  <div class="trait-description" id="traitInfo"></div>
+
+  <div>
+    <button onclick="prevRound()">Previous Trait</button>
+    <button onclick="nextRound()">Next Trait</button>
+  </div>
+
+  <h2>Available Dogs (Parents)</h2>
+  <div id="dogs"></div>
+
+  <h2>Possible Offspring</h2>
+  <div id="offspring"></div>
+</div>
+
+<!-- GAME MODE -->
+<div id="gameContent">
+  <h1>Designer Dogs – Game Mode</h1>
+
+  <h2>Goal Dog</h2>
+  <div id="goalDog"></div>
+
+  <h2>Choose the Correct Parents</h2>
+  <div id="gameOptions"></div>
+
+  <h2>Offspring Result</h2>
+  <div id="gameOffspring"></div>
+
+  <button onclick="newGameRound()">New Round</button>
+</div>
+
+<script>
+  // ----- TRAITS DEFINITION -----
+  const traits = [
+    {
+      name: "Fur Color: Black or Brown",
+      info: "BB and Bb are black, bb is brown.",
+      alleles: ["B","b"],
+      phenotypes: {
+        "BB": "Black",
+        "Bb": "Black",
+        "bB": "Black",
+        "bb": "Brown"
+      },
+      images: {
+        "Black": "images/black.jpeg",
+        "Brown": "images/brown.jpeg"
+      }
+    },
+    {
+      name: "Ear Type: Floppy or Upright",
+      info: "FF and Ff are floppy, ff is upright.",
+      alleles: ["F","f"],
+      phenotypes: {
+        "FF": "Floppy",
+        "Ff": "Floppy",
+        "fF": "Floppy",
+        "ff": "Upright"
+      },
+      images: {
+        "Floppy": "images/floppy.jpeg",
+        "Upright": "images/upright.jpeg"
+      }
+    },
+    {
+      name: "Coat Pattern: Merle or Solid",
+      info: "MM and Mm are merle, mm is solid.",
+      alleles: ["M","m"],
+      phenotypes: {
+        "MM": "Merle",
+        "Mm": "Merle",
+        "mM": "Merle",
+        "mm": "Solid"
+      },
+      images: {
+        "Merle": "images/merle.jpeg",
+        "Solid": "images/solid.jpeg"
+      }
+    },
+    {
+      name: "Hair Texture: Curly or Straight",
+      info: "RR and Rr are curly, rr is straight.",
+      alleles: ["R","r"],
+      phenotypes: {
+        "RR": "Curly",
+        "Rr": "Curly",
+        "rR": "Curly",
+        "rr": "Straight"
+      },
+      images: {
+        "Curly": "images/curly.jpeg",
+        "Straight": "images/straight.jpeg"
+      }
+    },
+    {
+      name: "Leg Length: Long or Short",
+      info: "NN and Nn are long, nn is short.",
+      alleles: ["N","n"],
+      phenotypes: {
+        "NN": "Long-legged",
+        "Nn": "Long-legged",
+        "nN": "Long-legged",
+        "nn": "Short-legged"
+      },
+      images: {
+        "Long-legged": "images/longleg.jpeg",
+        "Short-legged": "images/shortleg.jpeg"
+      }
+    }
+  ];
+
+  let currentRound = 0;
+  let dogs = [];
+  let selected = [];
+
+  // ----- HELPERS -----
+  function combine(a,b){
+    return [a,b].sort().join("");
+  }
+
+  function makeDogsForTrait(trait){
+    const A = trait.alleles[0];
+    const a = trait.alleles[1];
+
+    const genotypes = [A+A, A+a, a+a];
+
+    return genotypes.map(g => {
+      const phenotype = trait.phenotypes[g];
+      const image = trait.images[phenotype];
+      return { genotype: g, phenotype, image };
+    });
+  }
+
+  // ----- RENDERING -----
+  function renderTrait(){
+    const trait = traits[currentRound];
+    document.getElementById("traitName").innerText = trait.name;
+    document.getElementById("traitInfo").innerText = trait.info;
+  }
+
+  function renderDogs(){
+    const container = document.getElementById("dogs");
+    container.innerHTML = "";
+    dogs.forEach((d,i)=>{
+      const div = document.createElement("div");
+      div.className = "dog";
+      div.id = "dog-"+i;
+      div.innerHTML = `
+        <img src="${d.image}" alt="${d.phenotype}">
+        <p>Genotype: ${d.genotype}</p>
+        <p>Phenotype: ${d.phenotype}</p>
+      `;
+      div.onclick = () => selectDog(i);
+      container.appendChild(div);
+    });
+  }
+
+  function renderOffspring(list){
+    const container = document.getElementById("offspring");
+    container.innerHTML = "";
+    list.forEach(o=>{
+      const div = document.createElement("div");
+      div.className = "dog";
+      div.innerHTML = `
+        <img src="${o.image}" alt="${o.phenotype}">
+        <p>Genotype: ${o.genotype}</p>
+        <p>Phenotype: ${o.phenotype}</p>
+      `;
+      container.appendChild(div);
+    });
+  }
+
+  // ----- ROUND CONTROL -----
+  function loadRound(index){
+    currentRound = (index + traits.length) % traits.length;
+    const trait = traits[currentRound];
+    dogs = makeDogsForTrait(trait);
+    selected = [];
+    document.getElementById("offspring").innerHTML = "";
+    renderTrait();
+    renderDogs();
+  }
+
+  function nextRound(){
+    loadRound(currentRound + 1);
+  }
+
+  function prevRound(){
+    loadRound(currentRound - 1);
+  }
+
+  // ----- BREEDING -----
+  function selectDog(i){
+    const el = document.getElementById("dog-"+i);
+
+    if(!selected.includes(i)){
+      selected.push(i);
+      el.classList.add("selected");
+    }
+
+    if(selected.length === 2){
+      const p1 = dogs[selected[0]];
+      const p2 = dogs[selected[1]];
+      breedDogs(p1, p2);
+
+      selected.forEach(id=>{
+        document.getElementById("dog-"+id).classList.remove("selected");
+      });
+      selected = [];
+    }
+  }
+
+  function breedDogs(d1, d2){
+    const trait = traits[currentRound];
+    const offspring = [];
+
+    d1.genotype.split("").forEach(a=>{
+      d2.genotype.split("").forEach(b=>{
+        const g = combine(a,b);
+        const phenotype = trait.phenotypes[g];
+        const image = trait.images[phenotype];
+        offspring.push({ genotype: g, phenotype, image });
+      });
+    });
+
+    renderOffspring(offspring);
+  }
+
+  // ----- MODE SWITCHING -----
+  function switchMode(mode) {
+    if (mode === "explorer") {
+      document.getElementById("mainContent").style.display = "block";
+      document.getElementById("gameContent").style.display = "none";
+    } else {
+      document.getElementById("mainContent").style.display = "none";
+      document.getElementById("gameContent").style.display = "block";
+      startGameRound();
+    }
+  }
+// ----- GAME MODE -----
+function randomItem(arr) {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+function startGameRound() {
+  // Clear old offspring
+  document.getElementById("gameOffspring").innerHTML = "";
+
+  const trait = traits[currentRound];
+
+  // All possible dogs for this trait (BB, Bb, bb)
+  const allDogs = makeDogsForTrait(trait);
+
+  // Pick a goal dog
+  const goal = randomItem(allDogs);
+
+  document.getElementById("goalDog").innerHTML = `
+    <div class="goal-dog">
+      <img src="${goal.image}">
+      <p>Phenotype: ${goal.phenotype}</p>
+      <p>Genotype: ${goal.genotype}</p>
+    </div>
+  `;
+
+  // Use all 3 genotypes as the selectable dogs
+  const options = [...allDogs];
+
+  renderGameDogs(options, goal);
+}
+
+let gameSelected = [];
+
+function renderGameDogs(options, goal) {
+  const container = document.getElementById("gameOptions");
+  container.innerHTML = "";
+  gameSelected = [];
+  window.currentGoalDog = goal;
+  window.currentGameDogs = options;
+
+  options.forEach((dog, index) => {
+    const div = document.createElement("div");
+    div.className = "dog";
+    div.id = "gameDog-" + index;
+    div.innerHTML = `
+      <img src="${dog.image}">
+      <p>Genotype: ${dog.genotype}</p>
+      <p>Phenotype: ${dog.phenotype}</p>
+    `;
+    div.onclick = () => selectGameDog(index);
+    container.appendChild(div);
+  });
+}
+
+function selectGameDog(index) {
+  const el = document.getElementById("gameDog-" + index);
+
+  if (!gameSelected.includes(index)) {
+    gameSelected.push(index);
+    el.classList.add("selected");
+  }
+
+  if (gameSelected.length === 2) {
+    const p1 = currentGameDogs[gameSelected[0]];
+    const p2 = currentGameDogs[gameSelected[1]];
+    evaluateGameParents(p1, p2);
+
+    // Reset selection
+    gameSelected.forEach(id => {
+      document.getElementById("gameDog-" + id).classList.remove("selected");
+    });
+    gameSelected = [];
+  }
+}
+
+function evaluateGameParents(p1, p2) {
+  const trait = traits[currentRound];
+  const offspring = [];
+
+  p1.genotype.split("").forEach(a => {
+    p2.genotype.split("").forEach(b => {
+      const g = combine(a, b);
+      const phenotype = trait.phenotypes[g];
+      const image = trait.images[phenotype];
+      offspring.push({ genotype: g, phenotype, image });
+    });
+  });
+
+  const container = document.getElementById("gameOffspring");
+  container.innerHTML = "<h3>Offspring Produced</h3>";
+
+  offspring.forEach(o => {
+    const div = document.createElement("div");
+    div.className = "dog";
+    div.innerHTML = `
+      <img src="${o.image}">
+      <p>${o.genotype} - ${o.phenotype}</p>
+    `;
+    container.appendChild(div);
+  });
+
+  // Correct if ANY offspring genotype matches the goal genotype
+  const success = offspring.some(o => o.genotype === currentGoalDog.genotype);
+
+  if (success) {
+    container.innerHTML += `<h2 style="color:green">Correct!</h2>`;
+  } else {
+    container.innerHTML += `<h2 style="color:red">Incorrect</h2>`;
+  }
+}
+
+// ----- RANDOMIZE TRAITS EACH ROUND -----
+function newGameRound() {
+  // Pick a random trait
+  currentRound = Math.floor(Math.random() * traits.length);
+
+  // Reset offspring display
+  document.getElementById("gameOffspring").innerHTML = "";
+
+  // Rebuild dogs for the new trait
+  const trait = traits[currentRound];
+  dogs = makeDogsForTrait(trait);
+
+  // Start the new round
+  startGameRound();
+}
+
+
+  // ----- INIT -----
+  loadRound(0);
+</script>
+
+</body>
+</html>
